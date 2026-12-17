@@ -210,6 +210,7 @@ class MistralOCRDocumentConverter:
             This value can be either a list of dictionaries or a single dictionary.
             If it's a single dictionary, its content is added to the metadata of all produced Documents.
             If it's a list, the length of the list must match the number of sources, because they will be zipped.
+            Metadata supplied here overrides matching metadata on a `ByteStream` source.
         :param bbox_annotation_schema:
             Optional Pydantic model for structured annotations per bounding box.
             When provided, a Vision LLM analyzes each image region and returns structured data.
@@ -252,9 +253,13 @@ class MistralOCRDocumentConverter:
         uploaded_file_ids = []
 
         for source, user_metadata in zip(sources, meta_list, strict=True):
+            source_metadata = user_metadata
+            if isinstance(source, ByteStream):
+                source_metadata = {**source.meta, **user_metadata}
+
             document, raw_response, uploaded_file_id = self._process_single_source(
                 source,
-                user_metadata,
+                source_metadata,
                 bbox_annotation_format,
                 document_annotation_format,
                 document_annotation_schema,

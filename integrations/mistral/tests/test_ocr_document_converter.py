@@ -481,6 +481,23 @@ class TestRun:
             assert "source_page_count" in doc.meta
             assert "source_total_images" in doc.meta
 
+    def test_run_merges_bytestream_metadata_with_explicit_meta(self, mock_ocr_response):
+        """ByteStream metadata is preserved, with explicit metadata taking precedence."""
+        converter = MistralOCRDocumentConverter(api_key=Secret.from_token("test-api-key"))
+        converter.client = MagicMock()
+        converter.client.files.upload.return_value.id = "uploaded-file-123"
+        converter.client.ocr.process.return_value = mock_ocr_response
+
+        source = ByteStream(
+            data=b"fake pdf content",
+            meta={"file_path": "source.pdf", "tenant": "stream-tenant", "category": "report"},
+        )
+        result = converter.run(sources=[source], meta={"tenant": "explicit-tenant"})
+
+        assert result["documents"][0].meta["file_path"] == "source.pdf"
+        assert result["documents"][0].meta["tenant"] == "explicit-tenant"
+        assert result["documents"][0].meta["category"] == "report"
+
     def test_run_with_meta_list_of_dicts(self, mock_ocr_response):
         """Test that meta parameter with list of dicts applies each dict to corresponding document"""
         converter = MistralOCRDocumentConverter(api_key=Secret.from_token("test-api-key"))
